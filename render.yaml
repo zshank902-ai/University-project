@@ -1,0 +1,56 @@
+services:
+  # Persistent Node.js Backend API (keeps Mongo pool, BurstCache, and 30s expiry sweeper warm)
+  - type: web
+    name: kiln-loom-api
+    runtime: node
+    rootDir: backend
+    # Change to "starter" ($7/mo) or "standard" ($25/mo) for always-on Saturday 19:00 drops.
+    # "free" sleeps after 15 minutes of inactivity and causes cold starts on drop opening.
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SHOP_TIMEZONE
+        value: Asia/Seoul
+      - key: SHIPPING_FEE_KRW
+        value: "4000"
+      - key: FREE_SHIPPING_THRESHOLD_KRW
+        value: "100000"
+      - key: GATEWAY_FEE_BPS
+        value: "236"
+      - key: SWEEPER_INTERVAL_MS
+        value: "30000"
+      - key: PAYMENT_PROVIDER
+        value: razorpay
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+
+  # Vite React Static Frontend (served via Render's global CDN)
+  - type: web
+    name: kiln-loom-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_RAZORPAY_KEY_ID
+        sync: false
