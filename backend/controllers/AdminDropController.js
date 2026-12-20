@@ -148,7 +148,7 @@ async function getDropStockMonitor(req, res, models = defaultModels) {
     const [drop, products, activeReservations] = await Promise.all([
       Drop.findById(dropId).lean(),
       Product.find({ dropId })
-        .select("-photo")
+        .select("-__v")
         .populate("artisanId", "name slug craftType")
         .sort({ createdAt: 1 })
         .lean(),
@@ -168,6 +168,7 @@ async function getDropStockMonitor(req, res, models = defaultModels) {
       activeReservations,
     });
   } catch (error) {
+    console.error("getDropStockMonitor error:", error);
     return res.status(500).json({ success: false, message: "Failed to load drop stock monitor" });
   }
 }

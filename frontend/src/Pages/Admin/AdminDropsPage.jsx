@@ -43,8 +43,9 @@ const AdminDropsPage = () => {
         drafts[p._id] = p.availableStock;
       }
       setStockDrafts(drafts);
-    } catch {
+    } catch (err) {
       setStockMonitor(null);
+      toast.error(err.response?.data?.message || "Failed to load drop stock monitor");
     }
   };
 

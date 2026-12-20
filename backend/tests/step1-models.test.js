@@ -281,3 +281,37 @@ test("Seed dataset defines strictly 14 artisans, Saturday 19:00 KST drops, and v
     assert.equal(doc.validateSync(), undefined, `Invalid seed product: ${rawProd.title}`);
   }
 });
+
+test("Product projections never trigger MongoDB path collisions on select:false photo subfields", () => {
+  const fs = require("fs");
+  const path = require("path");
+
+  const query = Product.find({}).select("-__v");
+  query._applyPaths();
+  const proj = query._fieldsForExec();
+  const keys = Object.keys(proj);
+
+  for (const key of keys) {
+    for (const other of keys) {
+      if (key === other) continue;
+      assert.equal(
+        other.startsWith(`${key}.`),
+        false,
+        `MongoDB projection path collision detected: ${key} vs ${other}`
+      );
+    }
+  }
+  assert.equal(proj["photo.data"], 0);
+  assert.equal(proj["photo.contentType"], 0);
+
+  const controllersDir = path.join(__dirname, "../controllers");
+  for (const file of fs.readdirSync(controllersDir)) {
+    if (!file.endsWith(".js")) continue;
+    const src = fs.readFileSync(path.join(controllersDir, file), "utf8");
+    assert.equal(
+      /\.select\([^)]*-photo\b/.test(src),
+      false,
+      `Controller ${file} must not exclude -photo alongside select:false photo.* subfields`
+    );
+  }
+});

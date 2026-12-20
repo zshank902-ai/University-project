@@ -127,7 +127,7 @@ async function getCurrentDrop(req, res) {
           dropId: drop._id,
           status: { $in: ['active', 'sold_out'] },
         })
-          .select('-photo -__v')
+          .select('-__v')
           .populate('artisanId', 'name slug craftType location')
           .sort({ createdAt: 1 })
           .lean();
@@ -143,6 +143,7 @@ async function getCurrentDrop(req, res) {
       ...value,
     });
   } catch (error) {
+    console.error('getCurrentDrop error:', error);
     return res
       .status(500)
       .json({ success: false, message: 'Failed to load current drop' });
@@ -175,7 +176,7 @@ async function getDropBySlug(req, res) {
         }
 
         const products = await Product.find(productFilter)
-          .select('-photo -__v')
+          .select('-__v')
           .populate('artisanId', 'name slug craftType location')
           .sort({ createdAt: 1 })
           .lean();
@@ -201,7 +202,6 @@ async function getDropBySlug(req, res) {
     return res.status(500).json({
       success: false,
       message: 'Failed to load drop details',
-      error: error.message,
     });
   }
 }
@@ -217,7 +217,7 @@ async function getProductBySlug(req, res) {
       5000,
       async () => {
         const product = await Product.findOne({ slug })
-          .select('-photo -__v')
+          .select('-__v')
           .populate('artisanId', 'name slug craftType location bio avatarUrl')
           .populate(
             'dropId',
@@ -241,6 +241,7 @@ async function getProductBySlug(req, res) {
       product: value,
     });
   } catch (error) {
+    console.error('getProductBySlug error:', error);
     return res
       .status(500)
       .json({ success: false, message: 'Failed to load product' });

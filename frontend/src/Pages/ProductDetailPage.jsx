@@ -13,8 +13,10 @@ const ProductDetailPage = () => {
   const [payload, setPayload] = useState(null);
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   const loadProduct = useCallback(async () => {
+    setLoadError(null);
     try {
       const res = await apiClient.get(`/api/drops/products/${slug}`, {
         params: { _t: Date.now() },
@@ -24,8 +26,13 @@ const ProductDetailPage = () => {
       if (avail > 0) {
         setQty((prev) => Math.min(prev, avail));
       }
-    } catch {
+    } catch (err) {
       setPayload(null);
+      if (err.response?.status !== 404) {
+        setLoadError(
+          err.response?.data?.message || "Unable to load this piece right now."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -49,6 +56,25 @@ const ProductDetailPage = () => {
 
   if (loading) {
     return <div className="max-w-5xl mx-auto px-4 py-14 text-stone-500 text-sm">Loading piece...</div>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-14 text-center space-y-3">
+        <p className="text-red-800 text-sm font-medium">{loadError}</p>
+        <div className="flex justify-center gap-3">
+          <button
+            onClick={loadProduct}
+            className="px-5 py-2 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-[#A64B2A] cursor-pointer"
+          >
+            Retry
+          </button>
+          <Link to="/" className="px-5 py-2 rounded-xl border border-stone-300 text-stone-800 text-xs font-semibold">
+            Return to Current Drop
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   if (!payload?.product) {

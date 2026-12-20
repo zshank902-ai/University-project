@@ -13,8 +13,11 @@ const Home = () => {
   const [artisans, setArtisans] = useState([]);
   const [category, setCategory] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   const fetchCurrentDrop = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const [dropRes, artRes] = await Promise.all([
         apiClient.get("/api/drops/current"),
@@ -22,8 +25,10 @@ const Home = () => {
       ]);
       setPayload(dropRes.data);
       setArtisans(artRes.data.artisans || []);
-    } catch {
-      // keep prior state on transient retry
+    } catch (err) {
+      setLoadError(
+        err.response?.data?.message || "Unable to load the current weekend drop right now."
+      );
     } finally {
       setLoading(false);
     }
@@ -142,6 +147,16 @@ const Home = () => {
 
         {loading ? (
           <div className="py-16 text-center text-stone-500 text-sm">Loading drop catalog...</div>
+        ) : loadError ? (
+          <div className="bg-white rounded-2xl border border-red-200 p-10 text-center space-y-3">
+            <p className="text-red-800 text-sm font-medium">{loadError}</p>
+            <button
+              onClick={fetchCurrentDrop}
+              className="px-5 py-2 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-[#A64B2A] transition cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
         ) : products.length === 0 ? (
           <div className="bg-white rounded-2xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
             No pieces found in this category. Seed the database or check the{" "}

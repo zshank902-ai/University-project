@@ -26,7 +26,7 @@ async function getArtisanDashboard(req, res, models = defaultModels) {
     const [artisan, drops, products, orders, auditLogs] = await Promise.all([
       Artisan.findById(artisanId).lean(),
       Drop.find({}).sort({ startsAt: -1 }).lean(),
-      Product.find({ artisanId }).select("-photo").sort({ createdAt: -1 }).lean(),
+      Product.find({ artisanId }).select("-__v").sort({ createdAt: -1 }).lean(),
       Order.find({
         "items.artisanId": artisanId,
         status: { $in: SETTLED_ORDER_STATUSES },
@@ -83,6 +83,7 @@ async function getArtisanDashboard(req, res, models = defaultModels) {
       },
     });
   } catch (error) {
+    console.error("getArtisanDashboard error:", error);
     return res.status(500).json({ success: false, message: "Failed to load artisan dashboard" });
   }
 }

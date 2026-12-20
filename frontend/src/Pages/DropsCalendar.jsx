@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiClient } from "../api/client";
 import {
@@ -14,24 +14,42 @@ const DropsCalendar = () => {
   const [selectedDropPayload, setSelectedDropPayload] = useState(null);
   const [category, setCategory] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
-  useEffect(() => {
+  const fetchDrops = useCallback(() => {
     setLoading(true);
+    setLoadError(null);
     setCategory("all");
     if (slug) {
       apiClient
         .get(`/api/drops/${slug}`)
         .then((res) => setSelectedDropPayload(res.data))
-        .catch(() => setSelectedDropPayload(null))
+        .catch((err) => {
+          setSelectedDropPayload(null);
+          if (err.response?.status !== 404) {
+            setLoadError(
+              err.response?.data?.message || "Unable to load this drop right now."
+            );
+          }
+        })
         .finally(() => setLoading(false));
     } else {
       apiClient
         .get("/api/drops")
         .then((res) => setDropsData(res.data))
-        .catch(() => setDropsData({ drops: [] }))
+        .catch((err) => {
+          setDropsData({ drops: [] });
+          setLoadError(
+            err.response?.data?.message || "Unable to load the drop calendar right now."
+          );
+        })
         .finally(() => setLoading(false));
     }
   }, [slug]);
+
+  useEffect(() => {
+    fetchDrops();
+  }, [fetchDrops]);
 
   const nowMs = useServerClock(
     slug ? selectedDropPayload?.serverNow : dropsData?.serverNow
@@ -46,6 +64,31 @@ const DropsCalendar = () => {
   }
 
   if (slug) {
+    if (loadError) {
+      return (
+        <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-4">
+          <h1 className="text-2xl font-serif font-semibold text-stone-900">
+            Could Not Load Drop
+          </h1>
+          <p className="text-sm text-red-800">{loadError}</p>
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={fetchDrops}
+              className="px-5 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-[#A64B2A] cursor-pointer"
+            >
+              Retry
+            </button>
+            <Link
+              to="/drops"
+              className="px-5 py-2.5 rounded-xl border border-stone-300 text-stone-800 text-xs font-semibold hover:border-stone-900"
+            >
+              ← Back to Drop Calendar
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
     if (!selectedDropPayload?.drop) {
       return (
         <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-4">
@@ -144,6 +187,17 @@ const DropsCalendar = () => {
       </header>
 
       <div className="space-y-4">
+        {loadError && (
+          <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3">
+            <p className="text-sm text-red-800 font-medium">{loadError}</p>
+            <button
+              onClick={fetchDrops}
+              className="px-5 py-2 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-[#A64B2A] cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {drops.map((drop) => {
           const countdown =
             drop.status === "preview"
