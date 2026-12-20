@@ -194,6 +194,7 @@ const CheckoutPage = () => {
                 gatewayPaymentId: response.razorpay_payment_id,
                 signature: response.razorpay_signature,
               });
+              sessionStorage.removeItem("kiln_loom_checkout_hold");
               dispatch(clearCart());
               navigate(`/orders/${orderNumber}?token=${lookupToken}`);
             } catch (verifyErr) {
@@ -222,17 +223,24 @@ const CheckoutPage = () => {
     if (!mockPaymentStep) return;
     try {
       setSubmittingPayment(true);
-      const payload = mockPaymentStep.demoPaymentPayload || {
-        gatewayOrderId: mockPaymentStep.gatewayOrderId,
-        gatewayPaymentId: `pay_mock_${Date.now()}`,
-        signature: "mock_not_used",
-      };
-      const res = await apiClient.post("/api/payments/verify", payload);
+      if (!mockPaymentStep.demoPaymentPayload) {
+        toast.error(
+          "Payment verification payload is unavailable. Please retry or check server payment settings."
+        );
+        return;
+      }
+      const res = await apiClient.post(
+        "/api/payments/verify",
+        mockPaymentStep.demoPaymentPayload
+      );
+      sessionStorage.removeItem("kiln_loom_checkout_hold");
       dispatch(clearCart());
       navigate(`/orders/${res.data.orderNumber}?token=${res.data.lookupToken}`);
-    } catch {
-      dispatch(clearCart());
-      navigate(`/orders/${mockPaymentStep.orderNumber}?token=${mockPaymentStep.lookupToken}`);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          "Payment verification failed. Your reserved hold is still active — please retry."
+      );
     } finally {
       setSubmittingPayment(false);
     }
@@ -404,7 +412,7 @@ const CheckoutPage = () => {
                   Order {mockPaymentStep.orderNumber} Created (Sandbox Mode)
                 </p>
                 <p className="text-xs text-stone-600">
-                  Razorpay live merchant credentials are not active in local sandbox mode. Complete or cancel your reserved order below.
+                  Live Razorpay credentials are not configured, so checkout is running in sandbox mode. Complete or cancel your reserved order below.
                 </p>
                 <div className="flex gap-3">
                   <button

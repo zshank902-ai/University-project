@@ -470,3 +470,85 @@ test("Express app boots cleanly and serves /health and /api/drops/time over HTTP
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("Production sandbox mode without Razorpay keys returns signed demoPaymentPayload and confirms order", async () => {
+  const {
+    createPaymentIntentController,
+    verifyPaymentController,
+  } = require("../controllers/paymentController");
+  const models = createAtomicTestModels();
+  const { drop, product, now } = await seedLiveFixture(models, { availableStock: 1 });
+
+  const { reservation } = await reserveCheckoutInventory({
+    items: [{ productId: product._id, qty: 1 }],
+    dropId: drop._id,
+    customerEmail: "sandbox@example.com",
+    now,
+    models,
+    useTransaction: false,
+  });
+
+  const savedEnv = {
+    NODE_ENV: process.env.NODE_ENV,
+    PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
+    RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
+    RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
+  };
+
+  process.env.NODE_ENV = "production";
+  delete process.env.PAYMENT_PROVIDER;
+  delete process.env.RAZORPAY_KEY_ID;
+  delete process.env.RAZORPAY_KEY_SECRET;
+
+  const mockRes = () => ({
+    statusCode: 200,
+    body: null,
+    status(c) {
+      this.statusCode = c;
+      return this;
+    },
+    json(p) {
+      this.body = p;
+      return this;
+    },
+  });
+
+  try {
+    const intentRes = mockRes();
+    await createPaymentIntentController(
+      {
+        models,
+        body: {
+          reservationToken: reservation.reservationToken,
+          idempotencyKey: "prod-sandbox-idem-1",
+          shippingAddress: {
+            fullName: "Test Buyer",
+            address: "123 Road",
+            city: "Seoul",
+            postalCode: "04524",
+          },
+          customerEmail: "sandbox@example.com",
+          customerName: "Test Buyer",
+        },
+      },
+      intentRes
+    );
+
+    assert.equal(intentRes.statusCode, 201);
+    assert.equal(intentRes.body.gatewayProvider, "mock");
+    assert.ok(intentRes.body.demoPaymentPayload, "Expected demoPaymentPayload in mock mode");
+
+    const verifyRes = mockRes();
+    await verifyPaymentController(
+      { models, body: intentRes.body.demoPaymentPayload },
+      verifyRes
+    );
+    assert.equal(verifyRes.statusCode, 200);
+    assert.equal(verifyRes.body.status, "confirmed");
+  } finally {
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});

@@ -32,14 +32,20 @@ exports.createPaymentIntentController = async (req, res) => {
       models: req.models || defaultModels,
     });
 
-    const mockSig =
-      intent.gatewayProvider === "mock" && process.env.NODE_ENV !== "production"
-        ? require("../services/paymentService").computeRazorpayPaymentSignature({
-            gatewayOrderId: intent.gatewayOrderId,
-            gatewayPaymentId: `pay_demo_${intent.gatewayOrderId}`,
-            secret: process.env.RAZORPAY_KEY_SECRET || "mock_razorpay_secret",
-          })
-        : undefined;
+    const isMockGateway =
+      intent.gatewayProvider === "mock" &&
+      (process.env.NODE_ENV !== "production" ||
+        process.env.PAYMENT_PROVIDER === "mock" ||
+        !process.env.RAZORPAY_KEY_ID ||
+        !process.env.RAZORPAY_KEY_SECRET);
+
+    const mockSig = isMockGateway
+      ? require("../services/paymentService").computeRazorpayPaymentSignature({
+          gatewayOrderId: intent.gatewayOrderId,
+          gatewayPaymentId: `pay_demo_${intent.gatewayOrderId}`,
+          secret: process.env.RAZORPAY_KEY_SECRET || "mock_razorpay_secret",
+        })
+      : undefined;
 
     return res.status(intent.reused ? 200 : 201).json({
       success: true,

@@ -14,38 +14,49 @@ const OrderStatusPage = () => {
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(orderNumber));
+  const [pollCount, setPollCount] = useState(0);
 
-  const fetchOrder = async (num, tok) => {
+  const fetchOrder = async (num, tok, { silent = false } = {}) => {
     if (!num) return;
     try {
-      setLoading(true);
-      setError("");
+      if (!silent) {
+        setLoading(true);
+        setError("");
+      }
       const res = await apiClient.get(`/api/orders/lookup/${encodeURIComponent(num)}`, {
         params: tok ? { token: tok } : {},
       });
       setOrder(res.data.order);
+      if (silent) {
+        setPollCount((c) => c + 1);
+      }
     } catch (err) {
-      setOrder(null);
-      setError(err.response?.data?.message || "Order not found or invalid lookup token");
+      if (!silent) {
+        setOrder(null);
+        setError(err.response?.data?.message || "Order not found or invalid lookup token");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     if (orderNumber) {
+      setPollCount(0);
       fetchOrder(orderNumber, token);
     }
   }, [orderNumber, token]);
 
-  // Poll briefly only while waiting on async payment confirmation
+  // Poll silently up to 60s while waiting on async payment confirmation
   useEffect(() => {
-    if (order?.status !== "pending_payment") return;
+    if (order?.status !== "pending_payment" || pollCount >= 15) return;
     const timer = setInterval(() => {
-      fetchOrder(orderNumber, token);
+      fetchOrder(orderNumber, token, { silent: true });
     }, 4000);
     return () => clearInterval(timer);
-  }, [order?.status, orderNumber, token]);
+  }, [order?.status, orderNumber, token, pollCount]);
 
   const handleLookupSubmit = (e) => {
     e.preventDefault();
@@ -170,8 +181,22 @@ const OrderStatusPage = () => {
             {order.refundReason || "This order was refunded or its payment window expired."}
           </div>
         ) : order.status === "pending_payment" ? (
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950">
-            Waiting for payment settlement confirmation. This page refreshes automatically.
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              {pollCount >= 15
+                ? "Payment confirmation has not been received yet. If your payment completed, check again shortly."
+                : "Waiting for payment settlement confirmation. Checking status automatically..."}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPollCount(0);
+                fetchOrder(orderNumber, token);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-amber-900 text-white text-xs font-medium shrink-0 cursor-pointer"
+            >
+              Check Status Again
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-4 gap-2 pt-2">
@@ -242,7 +267,7 @@ const OrderStatusPage = () => {
               </div>
             )}
             <div className="flex justify-between font-semibold text-stone-900 pt-1">
-              <span>Net Paid</span>
+              <span>{order.status === "pending_payment" ? "Amount Due" : "Net Paid"}</span>
               <span className="tabular-nums">{formatCurrency(order.netAmount, order.currency)}</span>
             </div>
           </div>
