@@ -1,0 +1,4 @@
+legacyCustomerId,name,email,phone,address
+CUST-101,Riya Sen,riya.sen@example.com,9811112222,"42 Park Street, Kolkata"
+CUST-102,Arjun Nair,arjun.nair@example.com,9822223333,"18 Fort Kochi, Kerala"
+CUST-101-DUP,Riya Sen,RIYA.SEN@example.com,9811112222,"Duplicate email skipped"

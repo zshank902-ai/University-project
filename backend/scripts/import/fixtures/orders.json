@@ -1,0 +1,29 @@
+[
+  {
+    "legacyOrderId": "OLD-9001",
+    "dropNumber": 41,
+    "customerEmail": "riya.sen@example.com",
+    "customerName": "Riya Sen",
+    "status": "delivered",
+    "subtotal": 2900,
+    "shippingFee": 150,
+    "gatewayFee": 72,
+    "refundedAmount": 0,
+    "createdAt": "2026-12-12T14:05:00Z",
+    "shippingAddress": {
+      "fullName": "Riya Sen",
+      "phoneNumber": "9811112222",
+      "address": "42 Park Street",
+      "city": "Kolkata",
+      "state": "WB",
+      "postalCode": "700016"
+    },
+    "items": [
+      {
+        "legacyProductId": "LEG-CER-01",
+        "qty": 1,
+        "unitPrice": 2900
+      }
+    ]
+  }
+]
